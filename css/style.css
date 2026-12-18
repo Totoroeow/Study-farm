@@ -325,3 +325,23 @@ html.doc body { background: var(--sand); }
 .mood-text b { font: 600 18px/22px var(--font-pixel); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 600 16px/20px var(--font-pixel); cursor: pointer; }
 .check input { width: 24px; height: 24px; margin: 0; accent-color: var(--sage-2); }
+
+/* ----- loading screen (the logo's own mint background, so its edges blend in) ----- */
+.splash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 8px;
+  background: #d7eacc; transition: opacity .45s ease, visibility .45s; }
+.splash img { width: min(78vw, 58vh, 420px); height: auto; animation: splash-in .5s ease-out both;
+  /* fade the picture's edges into the page, so no square shows around the logo */
+  --edge: linear-gradient(to right, transparent, #000 9%, #000 91%, transparent), linear-gradient(transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-image: var(--edge); -webkit-mask-composite: source-in; mask-image: var(--edge); mask-composite: intersect; }
+.splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-dots { display: flex; gap: 10px; }
+.splash-dots i { width: 10px; height: 10px; background: #4a3b26; animation: splash-dot 1s steps(2, jump-none) infinite; }
+.splash-dots i:nth-child(2) { animation-delay: .2s; }
+.splash-dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes splash-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes splash-dot { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash img, .splash-dots i { animation: none; }
+  .splash-dots i { opacity: .6; }
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
