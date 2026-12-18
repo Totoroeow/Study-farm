@@ -1,0 +1,225 @@
+// world.js — the world you can walk around, drawn with Phaser:
+// the home island with your farm, a bridge, and the village (plant shop, school, people).
+// One screen shows 320×180 real pixels, scaled up by a whole number (×2, ×3, ×4…)
+// so every pixel stays a sharp square. The camera follows you around the 640×224 world.
+
+import {
+  spriteCanvas, SPRITE_NAMES, renderWorld, renderNightLights, tileAt, WORLD_W, WORLD_H, VIEW_W, VIEW_H,
+  HOUSE, SHOP, SCHOOL, OBSTACLES, PALETTE,
+} from './art.js';
+import { RULES, stageOf, isWilted, wateredRecently, isReady, phaseOf } from './rules.js';
+import { NPCS } from './village.js';
+
+const PLOT_TILE = { x: 7, y: 6, cols: 6 };            // the tilled soil starts at tile (7, 6)
+export const slotPos = slot => ({ x: (PLOT_TILE.x + slot % PLOT_TILE.cols) * 16, y: (PLOT_TILE.y + Math.floor(slot / PLOT_TILE.cols)) * 16 });
+// Seed and sprout look the same for every plant; young and ready plants have their own picture.
+export const plantTexture = (kind, stage, wilted) =>
+  wilted ? 'plant-wilt' : stage <= 1 || kind === 'sage' ? 'plant-' + stage : `${kind}-${stage}`;
+
+// Where you stand to go through a door (feet position). Standing there opens the building.
+const DOORS = {
+  house: { x: HOUSE.door, y: HOUSE.y + HOUSE.h + 4 },
+  shop: { x: SHOP.door, y: SHOP.y + SHOP.h + 4 },
+  school: { x: SCHOOL.door, y: SCHOOL.y + SCHOOL.h + 4 },
+};
+const BRIDGE_Y = 90, BRIDGE_L = 248, BRIDGE_R = 344;
+// Walking animation: step, lift, other step, lift (pictures -w1 -w2 -w3 -w2 from art.js).
+const WALK = ['-w1', '-w2', '-w3', '-w2'], FRAME_MS = 130;
+const walkFrame = (base, ms) => base + WALK[Math.floor(ms / FRAME_MS) % WALK.length];
+
+// Time-of-day tint: multiply the world by a palette color (same as the Figma designs).
+const TINTS = { morning: ['y', 0.22], afternoon: null, sunset: ['o', 0.55], night: ['N', 0.8] };
+function tintColor(phase) {
+  const tint = TINTS[phase]; if (!tint) return null;
+  const [key, amount] = tint, hex = PALETTE[key];
+  const mix = i => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * amount);
+  return (mix(1) << 16) | (mix(3) << 8) | mix(5);
+}
+
+const zoomFor = () => Math.max(2, Math.floor(Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)));
+
+export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
+  let scene = null, pending = null, pendingGo = null;
+
+  class WorldScene extends Phaser.Scene {
+    constructor() { super('world'); }
+
+    create() {
+      scene = this;
+      this.textures.addCanvas('world', renderWorld());
+      this.textures.addCanvas('night-lights', renderNightLights());
+      for (const name of SPRITE_NAMES) this.textures.addCanvas(name, spriteCanvas(name));
+
+      this.ground = this.add.image(0, 0, 'world').setOrigin(0).setDepth(0);
+      this.plots = [];
+      for (let slot = 0; slot < RULES.plotCount; slot++) {
+        const { x, y } = slotPos(slot);
+        const plant = this.add.image(x, y + 16, 'plant-0').setOrigin(0, 1).setVisible(false).setDepth(y + 16);
+        const drop = this.add.image(x + 11, y - 2, 'drop').setOrigin(0).setVisible(false).setDepth(y + 17);
+        this.add.zone(x, y, 16, 16).setOrigin(0).setInteractive({ useHandCursor: true })
+          .on('pointerdown', () => onPlot(slot));
+        this.plots.push({ plant, drop, stage: -1 });
+      }
+      // Tap a building to walk to its door (your house opens your storage).
+      for (const [name, b] of [['house', HOUSE], ['shop', SHOP], ['school', SCHOOL]]) {
+        this.add.zone(b.x, b.y, b.w, b.h).setOrigin(0).setInteractive({ useHandCursor: true })
+          .on('pointerdown', () => this.goTo(name));
+      }
+      // The villagers. Tap one to talk; a speech bubble shows when you are close.
+      this.npcs = NPCS.map(n => {
+        const img = this.add.image(n.x, n.y, n.sprite).setOrigin(0.5, 1).setDepth(n.y)
+          .setInteractive({ useHandCursor: true }).on('pointerdown', () => onNpc && onNpc(n.id));
+        const bubble = this.add.image(n.x + 5, n.y - 30, 'talk').setOrigin(0.5, 1).setDepth(2000).setVisible(false);
+        if (n.patrol) {
+          const [a, b] = n.patrol;
+          this.tweens.add({ targets: img, x: b, duration: (b - a) / 12 * 1000, yoyo: true, repeat: -1, hold: 1800, repeatDelay: 1800 });
+        }
+        return { img, bubble, sprite: n.sprite, lastX: n.x, walkMs: 0 };
+      });
+
+      this.player = this.add.image(100, 92, 'char-boy').setOrigin(0.5, 1);
+      this.charKey = 'char-boy'; this.walkMs = 0;
+      this.lights = this.add.image(0, 0, 'night-lights').setOrigin(0).setDepth(79).setVisible(false);
+
+      this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT', false);
+      this.target = null; this.path = []; this.atDoor = null;
+      this.input.on('pointerdown', (pointer, over) => {
+        if (over.length) return;                      // tapped a plot, building or person
+        this.routeTo(pointer.worldX, pointer.worldY + 4);
+      });
+      this.scale.on('resize', size => this.cameras.main.setSize(size.width, size.height));
+
+      this.applyTime();
+      this.time.addEvent({ delay: 30000, loop: true, callback: () => this.applyTime() });
+      if (pending) this.renderState(pending);
+      if (pendingGo) { this.goTo(pendingGo); pendingGo = null; }
+    }
+
+    // Walk to a point. If it is on the other island, go over the bridge first.
+    routeTo(tx, ty) {
+      const side = x => (x < 262 ? 0 : x > 330 ? 2 : 1);        // 0 home, 1 bridge, 2 village
+      const from = side(this.player.x), to = side(tx), L = { x: BRIDGE_L, y: BRIDGE_Y }, R = { x: BRIDGE_R, y: BRIDGE_Y };
+      const path = [];
+      if (to > from) { if (from === 0) path.push(L); if (to === 2) path.push(R); }
+      else if (to < from) { if (from === 2) path.push(R); if (to === 0) path.push(L); }
+      path.push({ x: tx, y: ty });
+      this.path = path; this.target = null;
+    }
+    goTo(place) {
+      if (place === 'home') return this.routeTo(100, 92);     // the path in front of the house
+      const d = DOORS[place]; if (!d) return;
+      this.atDoor = null;
+      this.routeTo(d.x, d.y);
+    }
+
+    applyTime() {
+      const forced = new URLSearchParams(location.search).get('time');   // e.g. ?time=afternoon for testing
+      const phase = Object.hasOwn(TINTS, forced) ? forced : phaseOf();
+      const color = tintColor(phase);
+      const all = [this.ground, this.player, ...this.plots.flatMap(p => [p.plant, p.drop]), ...this.npcs.map(n => n.img)];
+      for (const img of all) color === null ? img.clearTint() : img.setTint(color);
+      // The sea outside the world picture gets the same tint.
+      const water = parseInt(PALETTE.B.slice(1), 16), c = color === null ? 0xffffff : color;
+      const ch = sh => Math.round(((water >> sh) & 255) * ((c >> sh) & 255) / 255) << sh;
+      this.cameras.main.setBackgroundColor(ch(16) | ch(8) | ch(0));
+      this.lights.setVisible(phase === 'night');
+      onPhase && onPhase(phase);
+    }
+
+    renderState(state) {
+      this.charKey = state.character === 'girl' ? 'char-girl' : 'char-boy';
+      if (!this.walkMs) this.player.setTexture(this.charKey);
+      this.plots.forEach((p, slot) => {
+        const plot = state.plots.find(x => x.slot === slot);
+        if (!plot) { p.plant.setVisible(false); p.drop.setVisible(false); p.stage = -1; return; }
+        const wilted = isWilted(plot, state.lastStudyAt);
+        const stage = stageOf(plot);
+        p.plant.setTexture(plantTexture(plot.plant, stage, wilted)).setVisible(true);
+        p.drop.setVisible(!wilted && !isReady(plot) && !wateredRecently(plot));
+        if (p.stage >= 0 && stage > p.stage) {   // grew a stage: blink to celebrate
+          this.tweens.add({ targets: p.plant, alpha: { from: 0.2, to: 1 }, duration: 250, repeat: 3 });
+        }
+        p.stage = stage;
+      });
+    }
+
+    blocked(x, y) {
+      if (x < 4 || x > WORLD_W - 4 || y < 8 || y > WORLD_H - 2) return true;
+      for (const dx of [-4, 4]) if (tileAt(x + dx, y - 1) === '~') return true;
+      // Feet are about 6px wide, so check a little to each side too.
+      return OBSTACLES.some(([x0, y0, x1, y1]) => x + 3 >= x0 && x - 3 <= x1 && y >= y0 && y <= y1);
+    }
+
+    update(_, dtMs) {
+      const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+      const modalOpen = !document.getElementById('modal').hidden;
+      const k = this.keys, speed = 55 * dtMs / 1000;
+      let dx = 0, dy = 0;
+      if (!typing && !modalOpen) {
+        dx = (k.D.isDown || k.RIGHT.isDown) - (k.A.isDown || k.LEFT.isDown);
+        dy = (k.S.isDown || k.DOWN.isDown) - (k.W.isDown || k.UP.isDown);
+      }
+      if (dx || dy) { this.target = null; this.path = []; }
+      else {
+        if (!this.target && this.path.length) this.target = this.path.shift();
+        if (this.target) {
+          const tx = this.target.x - this.player.x, ty = this.target.y - this.player.y, dist = Math.hypot(tx, ty);
+          if (dist < 1.5) this.target = null; else { dx = tx / dist; dy = ty / dist; }
+        }
+      }
+      let moved = false;
+      if (dx || dy) {
+        const len = Math.hypot(dx, dy) || 1, nx = this.player.x + dx / len * speed, ny = this.player.y + dy / len * speed;
+        if (dx && !this.blocked(nx, this.player.y)) { this.player.x = nx; moved = true; }
+        if (dy && !this.blocked(this.player.x, ny)) { this.player.y = ny; moved = true; }
+        if (!moved) { this.target = null; this.path = []; }
+        if (dx < -0.2) this.player.setFlipX(true); else if (dx > 0.2) this.player.setFlipX(false);
+      }
+      // Walking animation while moving; standing picture when still.
+      if (moved) { this.walkMs += dtMs; this.player.setTexture(walkFrame(this.charKey, this.walkMs)); }
+      else if (this.walkMs) { this.walkMs = 0; this.player.setTexture(this.charKey); }
+      this.player.setDepth(this.player.y);
+
+      // Standing at a door opens the shop or the school (once, until you step away).
+      let at = null;
+      for (const [name, d] of Object.entries(DOORS)) {
+        if (Math.abs(this.player.x - d.x) <= 8 && Math.abs(this.player.y - d.y) <= 4) at = name;
+      }
+      if (at && at !== this.atDoor) { this.target = null; this.path = []; onDoor && onDoor(at); }
+      this.atDoor = at;
+
+      for (const n of this.npcs) {
+        const step = n.img.x - n.lastX; n.lastX = n.img.x;         // villagers who walk get the same animation
+        if (Math.abs(step) > 0.01) { n.walkMs += dtMs; n.img.setTexture(walkFrame(n.sprite, n.walkMs)).setFlipX(step < 0); }
+        else if (n.walkMs) { n.walkMs = 0; n.img.setTexture(n.sprite); }
+        n.img.setDepth(n.img.y);
+        n.bubble.setPosition(n.img.x + 5, n.img.y - 25).setVisible(Math.hypot(n.img.x - this.player.x, n.img.y - this.player.y) < 44);
+      }
+
+      // Camera: show the whole world if it fits, otherwise follow the player.
+      const cam = this.cameras.main, vw = cam.width, vh = cam.height;
+      const sx = vw >= WORLD_W ? (WORLD_W - vw) / 2 : Phaser.Math.Clamp(this.player.x - vw / 2, 0, WORLD_W - vw);
+      const sy = vh >= WORLD_H ? (WORLD_H - vh) / 2 : Phaser.Math.Clamp(this.player.y - 12 - vh / 2, 0, WORLD_H - vh);
+      cam.setScroll(Math.round(sx), Math.round(sy));
+    }
+  }
+
+  const z = zoomFor();
+  const game = new Phaser.Game({
+    type: Phaser.AUTO, parent, backgroundColor: PALETTE.B, pixelArt: true, roundPixels: true,
+    scale: { mode: Phaser.Scale.NONE, width: Math.ceil(window.innerWidth / z), height: Math.ceil(window.innerHeight / z), zoom: z },
+    scene: [WorldScene],
+  });
+  window.addEventListener('resize', () => {
+    const zz = zoomFor();
+    game.scale.setZoom(zz);
+    game.scale.resize(Math.ceil(window.innerWidth / zz), Math.ceil(window.innerHeight / zz));
+  });
+
+  return {
+    render(state) { pending = state; if (scene) scene.renderState(state); },
+    goTo(place) { if (scene) scene.goTo(place); else pendingGo = place; },
+    walkTo(x, y) { if (scene) scene.routeTo(x, y); },                       // testing only (?dev)
+    player() { return scene ? { x: Math.round(scene.player.x), y: Math.round(scene.player.y), frame: scene.player.texture.key } : null; },
+  };
+}

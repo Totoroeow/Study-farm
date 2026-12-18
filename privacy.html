@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" dir="ltr" class="doc">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy · Study Farm</title>
+  <meta name="description" content="What Study Farm saves about you, where it is kept, and how to delete it. In English and Arabic.">
+  <meta name="theme-color" content="#3fb0e3">
+  <link rel="canonical" href="https://study-farm.vercel.app/privacy.html">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.bunny.net">
+  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=changa:500,600,700|pixelify-sans:600,700|rubik:400,500,600&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="doc-page">
+    <nav class="doc-nav">
+      <a class="btn quiet small" href="./">← Study Farm</a>
+      <span class="lang-toggle"><a href="#en">EN</a><a href="#ar" lang="ar">عربي</a></span>
+    </nav>
+
+    <article class="panel doc-card" id="en">
+      <h1>Privacy</h1>
+      <p class="caption muted">Last updated: 17 December 2026</p>
+      <p>Study Farm is a student project: a pixel-art farming game where real study time grows your island.
+        We collect as little as we can, and your data is only for you.</p>
+
+      <h2>What we save</h2>
+      <ul>
+        <li><b>Your email and password</b>, so you can log in. The password is stored scrambled (hashed); nobody can read it, not even us.</li>
+        <li><b>Your game:</b> boy or girl character, coins, seeds and plants.</li>
+        <li><b>Your studying:</b> when you studied and for how long, and the subject and topic names you type in.</li>
+        <li><b>Your planner:</b> subjects, exam dates, weekly goals and revision reminders.</li>
+      </ul>
+
+      <h2>What we never ask for</h2>
+      <ul>
+        <li>No real name, phone number, school name, age, photo or location.</li>
+        <li>No ads, no tracking, no analytics, and we never sell or share your data.</li>
+      </ul>
+      <p>Tip: you don't have to type anything personal in subject or topic names. "Math" or "Chapter 3" is enough.</p>
+
+      <h2>Who can see it</h2>
+      <p>Only you. The database has a rule for every table: a logged-in player can read only their own rows.
+        Changes such as coins go through checked database functions, so nobody can edit another player's farm.</p>
+
+      <h2>Where it is kept</h2>
+      <ul>
+        <li><b>Supabase</b> runs the database and the login. It also keeps a short sign-in log (time and IP address) for security.</li>
+        <li><b>Vercel</b> hosts the website and keeps basic server logs (IP address, browser type) for a short time.</li>
+        <li>The game engine (Phaser) and the login library load from <b>jsDelivr</b>, and the fonts from <b>Bunny Fonts</b>. Like any website, these see your IP address when your browser downloads the files. They don't get your game data.</li>
+      </ul>
+
+      <h2>In your browser</h2>
+      <p>No cookies. The game uses your browser's local storage to remember your language, your login session and, in demo mode, your whole farm.
+        Demo mode saves nothing on our servers.</p>
+
+      <h2>Delete your data</h2>
+      <p>In the game, open <b>Progress</b> and press <b>Delete my data</b>. This deletes your account, your farm and all your study history right away.
+        Logging out does not delete anything.</p>
+
+      <h2>Under 13?</h2>
+      <p>Please ask a parent or teacher before you make an account.</p>
+
+      <h2>Questions</h2>
+      <p>Ask the student who made Study Farm through your school.</p>
+    </article>
+
+    <article class="panel doc-card" id="ar" lang="ar" dir="rtl">
+      <h1>الخصوصية</h1>
+      <p class="caption muted">آخر تحديث: ١٧ ديسمبر ٢٠٢٦</p>
+      <p>مزرعة المذاكرة مشروع طلابي: لعبة مزرعة بأسلوب البكسل، تكبر فيها جزيرتك كلما ذاكرت فعلًا.
+        نجمع أقل قدر ممكن من البيانات، وبياناتك لك وحدك.</p>
+
+      <h2>ماذا نحفظ؟</h2>
+      <ul>
+        <li><b>بريدك الإلكتروني وكلمة المرور</b> لتسجيل الدخول. تُحفظ كلمة المرور مشفّرة، ولا يستطيع أحد قراءتها، حتى نحن.</li>
+        <li><b>لعبتك:</b> الشخصية (طالب أو طالبة)، العملات، البذور والنباتات.</li>
+        <li><b>مذاكرتك:</b> متى ذاكرت وكم من الوقت، وأسماء المواد والمواضيع التي تكتبها.</li>
+        <li><b>مخططك:</b> المواد، مواعيد الاختبارات، الأهداف الأسبوعية وتذكيرات المراجعة.</li>
+      </ul>
+
+      <h2>ما لا نطلبه أبدًا</h2>
+      <ul>
+        <li>لا اسم حقيقي، ولا رقم جوال، ولا اسم مدرسة، ولا عمر، ولا صورة، ولا موقع.</li>
+        <li>لا إعلانات، ولا تتبّع، ولا تحليلات، ولا نبيع بياناتك أو نشاركها.</li>
+      </ul>
+      <p>نصيحة: لا تحتاج أن تكتب شيئًا شخصيًا في أسماء المواد أو المواضيع. «رياضيات» أو «الفصل الثالث» يكفي.</p>
+
+      <h2>من يستطيع رؤيتها؟</h2>
+      <p>أنت فقط. في قاعدة البيانات قاعدة لكل جدول: اللاعب المسجّل يقرأ صفوفه فقط.
+        وأي تغيير مثل العملات يمر عبر دوال مُراجَعة في قاعدة البيانات، فلا يستطيع أحد تعديل مزرعة لاعب آخر.</p>
+
+      <h2>أين تُحفظ؟</h2>
+      <ul>
+        <li><b>Supabase</b> تشغّل قاعدة البيانات وتسجيل الدخول، وتحتفظ بسجل قصير لعمليات الدخول (الوقت وعنوان IP) للأمان.</li>
+        <li><b>Vercel</b> تستضيف الموقع وتحتفظ بسجلات بسيطة (عنوان IP ونوع المتصفح) لمدة قصيرة.</li>
+        <li>محرّك اللعبة (Phaser) ومكتبة الدخول تُحمَّل من <b>jsDelivr</b>، والخطوط من <b>Bunny Fonts</b>. مثل أي موقع، ترى هذه الخدمات عنوان IP عند تحميل الملفات، لكنها لا تحصل على بيانات لعبتك.</li>
+      </ul>
+
+      <h2>في متصفحك</h2>
+      <p>لا ملفات تعريف ارتباط (كوكيز). تستخدم اللعبة التخزين المحلي في متصفحك لتتذكر لغتك وجلسة دخولك، وفي وضع التجربة تُحفظ مزرعتك كلها هناك.
+        وضع التجربة لا يحفظ أي شيء على خوادمنا.</p>
+
+      <h2>احذف بياناتك</h2>
+      <p>في اللعبة، افتح <b>التقدّم</b> واضغط <b>احذف بياناتي</b>. يُحذف حسابك ومزرعتك وكل سجل مذاكرتك فورًا.
+        تسجيل الخروج لا يحذف شيئًا.</p>
+
+      <h2>عمرك أقل من ١٣؟</h2>
+      <p>اسأل أحد والديك أو معلّمك قبل إنشاء حساب.</p>
+
+      <h2>أسئلة</h2>
+      <p>تواصل مع الطالب الذي صنع مزرعة المذاكرة عن طريق مدرستك.</p>
+    </article>
+  </main>
+  <script src="js/privacy.js"></script>
+</body>
+</html>
