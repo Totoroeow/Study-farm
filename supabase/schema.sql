@@ -2,7 +2,8 @@
 -- Paste this whole file into Supabase → SQL Editor → Run. It is safe to run again.
 --
 -- Privacy and safety in three rules:
---   1. We store only: email (handled by Supabase Auth), character choice, coins, seeds, plants,
+--   1. We store only: a username login (Supabase Auth; the game turns "sara_12" into the made-up, never-mailed
+--      address "sara_12@players.study-farm.invalid", so no real email), character choice, coins, seeds, plants,
 --      study sessions, the subjects you plan, and the topics you want to revise.
 --   2. Row Level Security: every player can READ only their own rows.
 --   3. No player can WRITE tables directly. All changes go through the functions below,
