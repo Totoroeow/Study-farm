@@ -45,10 +45,17 @@
   <link rel="preconnect" href="https://fonts.bunny.net">
   <link rel="stylesheet" href="https://fonts.bunny.net/css?family=changa:500,600,700|pixelify-sans:600,700|rubik:400,500,600&display=swap">
   <link rel="stylesheet" href="css/style.css">
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <!-- defer: the loading screen shows straight away while Phaser downloads (it still runs before main.js) -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js" defer></script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
+  <!-- Loading screen: shown while the game starts, then fades away (main.js) -->
+  <div id="splash" class="splash" role="status" aria-live="polite">
+    <img src="img/logo.jpg" width="600" height="600" alt="Study Farm · مزرعة المذاكرة">
+    <span class="splash-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="sr-only">Loading… · جارٍ التحميل…</span>
+  </div>
   <div id="game" aria-hidden="true"></div>
 
   <!-- Login / sign up -->
