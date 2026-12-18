@@ -47,7 +47,15 @@ const gradeMatrix = ({ mul, lift, a, sat = 1 }) => {
 };
 const toInt = c => (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255);
 
-const zoomFor = () => Math.max(2, Math.floor(Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)));
+// How big one game pixel is on screen. Screens with 125% or 150% scaling (or browser zoom) have
+// devicePixelRatio 1.25, 1.5 …, so "3 CSS pixels" can be 3.75 real pixels: then pixels change width
+// as the picture scrolls and the whole scene seems to wiggle. So we choose a whole number of
+// REAL screen pixels per game pixel, and turn that back into CSS pixels.
+const zoomFor = () => {
+  const dpr = window.devicePixelRatio || 1;
+  const css = Math.max(2, Math.floor(Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)));
+  return Math.max(1, Math.round(css * dpr)) / dpr;
+};
 
 export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
   let scene = null, pending = null, pendingGo = null;
