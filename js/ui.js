@@ -109,6 +109,7 @@ export async function startUI(backend) {
       $('#btn-switch').hidden = false;
       $('#btn-switch').textContent = t(authMode === 'login' ? 'signup' : 'haveAccount');
       $('#char-pick').hidden = authMode === 'login';
+      $('#no-reset').hidden = authMode === 'login';               // "remember your password" warning
       $('#password').autocomplete = authMode === 'login' ? 'current-password' : 'new-password';
     }
   }
@@ -121,14 +122,11 @@ export async function startUI(backend) {
       const character = document.querySelector('input[name=character]:checked').value;
       try {
         if (backend.mode === 'local') { await backend.startDemo(character); return await enterGame(); }
-        const email = $('#email').value.trim(), password = $('#password').value;
-        if (!email.includes('@') || password.length < 6) return authMsg(t('fillBoth'), true);
-        if (authMode === 'signup') {
-          const r = await backend.signUp(email, password, character);
-          if (r.needsConfirm) { authMode = 'login'; renderAuth(); return authMsg(t('checkEmail')); }
-        } else {
-          await backend.signIn(email, password);
-        }
+        // Username: 3–20 English letters, numbers or _ (no email needed).
+        const username = $('#username').value.trim().toLowerCase(), password = $('#password').value;
+        if (!/^[a-z0-9_]{3,20}$/.test(username) || password.length < 6) return authMsg(t('fillBoth'), true);
+        if (authMode === 'signup') await backend.signUp(username, password, character);
+        else await backend.signIn(username, password);
         await enterGame();
       } catch (e) { authMsg(errorText(e), true); }
     });

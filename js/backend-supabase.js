@@ -15,6 +15,18 @@ export async function createSupabaseBackend(url, anonKey) {
     return data;
   };
   const check = r => { if (r.error) throw new Error(r.error.message); return r.data; };
+  const fail = key => { const e = new Error(key); e.key = key; throw e; };
+
+  // Players log in with a username, never an email. Supabase's login needs something shaped like
+  // an email, so the game builds one that is not real and can never receive mail:
+  // "sara_12" → "sara_12@players.study-farm.invalid" (".invalid" is a name reserved for exactly this).
+  const loginFor = username => `${username.toLowerCase()}@players.study-farm.invalid`;
+  const authError = error => {
+    const m = (error.message || '').toLowerCase();
+    if (m.includes('already registered') || m.includes('already exists')) return Object.assign(new Error('usernameTaken'), { key: 'usernameTaken' });
+    if (m.includes('invalid login credentials')) return Object.assign(new Error('wrongLogin'), { key: 'wrongLogin' });
+    return error;
+  };
 
   async function loadState(today) {
     const [profile, plots, open, history, subjects, reminders] = await Promise.all([
@@ -47,16 +59,18 @@ export async function createSupabaseBackend(url, anonKey) {
     mode: 'supabase',
     async getUser() {
       const { data } = await sb.auth.getSession();
-      return data.session ? { label: data.session.user.email } : null;
+      return data.session ? { label: data.session.user.email.split('@')[0] } : null;
     },
-    async signUp(email, password, character) {
-      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { character } } });
-      if (error) throw error;
-      return { needsConfirm: !data.session };
+    async signUp(username, password, character) {
+      const { data, error } = await sb.auth.signUp({ email: loginFor(username), password, options: { data: { character } } });
+      if (error) throw authError(error);
+      // "Confirm email" must be OFF in Supabase: there is no real inbox to confirm.
+      if (!data.session) fail('signupNotReady');
+      return { needsConfirm: false };
     },
-    async signIn(email, password) {
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+    async signIn(username, password) {
+      const { error } = await sb.auth.signInWithPassword({ email: loginFor(username), password });
+      if (error) throw authError(error);
     },
     async signOut() { await sb.auth.signOut(); },
     // Deletes the login and, through "on delete cascade", every row that belongs to this player.
