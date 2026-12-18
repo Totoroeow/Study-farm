@@ -47,14 +47,14 @@ const gradeMatrix = ({ mul, lift, a, sat = 1 }) => {
 };
 const toInt = c => (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255);
 
-// How big one game pixel is on screen. Screens with 125% or 150% scaling (or browser zoom) have
-// devicePixelRatio 1.25, 1.5 …, so "3 CSS pixels" can be 3.75 real pixels: then pixels change width
-// as the picture scrolls and the whole scene seems to wiggle. So we choose a whole number of
-// REAL screen pixels per game pixel, and turn that back into CSS pixels.
-const zoomFor = () => {
-  const dpr = window.devicePixelRatio || 1;
+// How many REAL screen pixels one game pixel gets: always a whole number, so every game pixel is a
+// sharp square. (Screens set to 125% or 150%, or browser zoom, have devicePixelRatio 1.25, 1.5 …)
+// The canvas is drawn at the screen's real resolution, so the camera can glide one screen pixel at
+// a time instead of jumping a whole game pixel (3–4 screen pixels), which made the map wiggle.
+const dprNow = () => window.devicePixelRatio || 1;
+const pixelScale = () => {
   const css = Math.max(2, Math.floor(Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)));
-  return Math.max(1, Math.round(css * dpr)) / dpr;
+  return Math.max(1, Math.round(css * dprNow()));
 };
 
 export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
@@ -104,9 +104,11 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       this.lights = this.add.image(0, 0, 'night-lights').setOrigin(0).setDepth(79).setVisible(false);
       // Lit windows and lamps get their own camera on top, so the time-of-day grade never dims them.
       const cam = this.cameras.main;
+      this.P = pixelScale();
+      cam.setOrigin(0, 0).setZoom(this.P);              // zoom from the top-left corner: screen = P × (world − scroll)
       this.grade = this.renderer.type === Phaser.WEBGL && cam.postFX ? cam.postFX.addColorMatrix() : null;
       if (this.grade) {
-        this.lightCam = this.cameras.add(0, 0, cam.width, cam.height);
+        this.lightCam = this.cameras.add(0, 0, cam.width, cam.height).setOrigin(0, 0).setZoom(this.P);
         this.lightCam.ignore(this.children.list.filter(o => o !== this.lights));
         cam.ignore(this.lights);
       }
@@ -120,8 +122,9 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
         this.routeTo(pointer.worldX, pointer.worldY + 4);
       });
       this.scale.on('resize', size => {
-        this.cameras.main.setSize(size.width, size.height);
-        if (this.lightCam) this.lightCam.setSize(size.width, size.height);
+        this.P = pixelScale(); this.camAt = null;
+        this.cameras.main.setSize(size.width, size.height).setZoom(this.P);
+        if (this.lightCam) this.lightCam.setSize(size.width, size.height).setZoom(this.P);
       });
 
       this.applyTime();      // every 30 s, so the 30-minute blend between times of day moves smoothly
@@ -222,7 +225,8 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
         if (!moved) { this.target = null; this.path = []; }
         if (dx < -0.2) this.player.setFlipX(true); else if (dx > 0.2) this.player.setFlipX(false);
       }
-      this.player.setPosition(Math.round(pos.x), Math.round(pos.y));
+      const P = this.P;                                   // drawn on the nearest screen pixel
+      this.player.setPosition(Math.round(pos.x * P) / P, Math.round(pos.y * P) / P);
       // Walking animation while moving; standing picture when still.
       if (moved) { this.walkMs += dtMs; this.player.setTexture(walkFrame(this.charKey, this.walkMs)); }
       else if (this.walkMs) { this.walkMs = 0; this.player.setTexture(this.charKey); }
@@ -245,36 +249,46 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       }
 
       // Camera: show the whole world if it fits, otherwise follow the player.
-      // It has a small free zone in the middle: small steps and quick turns move only you, and the
-      // map scrolls only once you walk out of the zone, so the world doesn't jiggle with every turn.
-      // Whole numbers only (Math.floor for odd screen sizes), so it moves in step with the player.
-      const cam = this.cameras.main, vw = cam.width, vh = cam.height;
-      const FREE_X = 14, FREE_Y = 8;
-      const fx = this.player.x, fy = this.player.y - 12;
-      if (!this.focus) this.focus = { x: fx, y: fy };
+      //  • a small free zone in the middle: small steps and quick turns move only you;
+      //  • outside it the camera eases after you instead of snapping, so turns feel soft;
+      //  • it moves in whole SCREEN pixels, so it glides instead of jumping 3–4 pixels at a time.
+      // All camera maths is in screen pixels (P per game pixel).
+      const cam = this.cameras.main, W = cam.width, H = cam.height, vw = W / P, vh = H / P;
+      const Clamp = Phaser.Math.Clamp, FREE_X = 12, FREE_Y = 6;
+      const px = pos.x, py = pos.y - 12;
+      if (!this.focus) this.focus = { x: px, y: py };
       const f = this.focus;
-      f.x = Phaser.Math.Clamp(f.x, fx - FREE_X, fx + FREE_X);
-      f.y = Phaser.Math.Clamp(f.y, fy - FREE_Y, fy + FREE_Y);
-      const sx = vw >= WORLD_W ? (WORLD_W - vw) / 2 : Phaser.Math.Clamp(f.x - Math.floor(vw / 2), 0, WORLD_W - vw);
-      const sy = vh >= WORLD_H ? (WORLD_H - vh) / 2 : Phaser.Math.Clamp(f.y - Math.floor(vh / 2), 0, WORLD_H - vh);
-      // Keep the free zone from drifting past the edge of the world, so it turns instantly there too.
-      if (vw < WORLD_W) f.x = Phaser.Math.Clamp(f.x, Math.floor(vw / 2), WORLD_W - vw + Math.floor(vw / 2));
-      if (vh < WORLD_H) f.y = Phaser.Math.Clamp(f.y, Math.floor(vh / 2), WORLD_H - vh + Math.floor(vh / 2));
-      cam.setScroll(Math.round(sx), Math.round(sy));
+      f.x = Clamp(f.x, px - FREE_X, px + FREE_X);
+      f.y = Clamp(f.y, py - FREE_Y, py + FREE_Y);
+      // Keep the free zone from drifting past the edge of the world, so turning there is instant too.
+      if (vw < WORLD_W) f.x = Clamp(f.x, vw / 2, WORLD_W - vw / 2);
+      if (vh < WORLD_H) f.y = Clamp(f.y, vh / 2, WORLD_H - vh / 2);
+      const maxX = WORLD_W * P - W, maxY = WORLD_H * P - H;          // furthest scroll, in screen pixels
+      const tx = maxX <= 0 ? Math.round(maxX / 2) : Clamp(Math.round((f.x - vw / 2) * P), 0, maxX);
+      const ty = maxY <= 0 ? Math.round(maxY / 2) : Clamp(Math.round((f.y - vh / 2) * P), 0, maxY);
+      if (!this.camAt) this.camAt = { x: tx, y: ty };
+      const c = this.camAt, ease = 1 - Math.exp(-Math.min(dtMs, 100) / 140);
+      c.x += (tx - c.x) * ease; if (Math.abs(tx - c.x) < 0.5) c.x = tx;
+      c.y += (ty - c.y) * ease; if (Math.abs(ty - c.y) < 0.5) c.y = ty;
+      // Measure the camera from the player's own screen pixel, so the two never shake against each other.
+      const sx = maxX <= 0 ? tx : Clamp(Math.round(pos.x * P) - Math.round(pos.x * P - c.x), 0, maxX);
+      const sy = maxY <= 0 ? ty : Clamp(Math.round(pos.y * P) - Math.round(pos.y * P - c.y), 0, maxY);
+      cam.setScroll(sx / P, sy / P);
       if (this.lightCam) this.lightCam.setScroll(cam.scrollX, cam.scrollY);
     }
   }
 
-  const z = zoomFor();
+  // The canvas has one pixel per real screen pixel; the camera zoom makes the game pixels big.
+  const dpr = dprNow();
   const game = new Phaser.Game({
     type: Phaser.AUTO, parent, backgroundColor: PALETTE.B, pixelArt: true, roundPixels: true,
-    scale: { mode: Phaser.Scale.NONE, width: Math.ceil(window.innerWidth / z), height: Math.ceil(window.innerHeight / z), zoom: z },
+    scale: { mode: Phaser.Scale.NONE, width: Math.ceil(window.innerWidth * dpr), height: Math.ceil(window.innerHeight * dpr), zoom: 1 / dpr },
     scene: [WorldScene],
   });
   window.addEventListener('resize', () => {
-    const zz = zoomFor();
-    game.scale.setZoom(zz);
-    game.scale.resize(Math.ceil(window.innerWidth / zz), Math.ceil(window.innerHeight / zz));
+    const d = dprNow();
+    game.scale.setZoom(1 / d);
+    game.scale.resize(Math.ceil(window.innerWidth * d), Math.ceil(window.innerHeight * d));
   });
 
   return {

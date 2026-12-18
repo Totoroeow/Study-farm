@@ -140,7 +140,10 @@ export function createEffects(scene, { cam, lightCam }) {
     update(time, dtMs) {
       t = time / 1000;
       if (!motion()) return;
-      const dt = Math.min(dtMs, 100) / 1000, view = cam.worldView;
+      // What the camera shows, in world pixels (the camera zooms from its top-left corner).
+      const vwid = cam.width / cam.zoom, vhgt = cam.height / cam.zoom;
+      const view = { x: cam.scrollX, y: cam.scrollY, width: vwid, height: vhgt, right: cam.scrollX + vwid, bottom: cam.scrollY + vhgt };
+      const dt = Math.min(dtMs, 100) / 1000;
       if (flies[0].img.visible) {
         const strength = Math.min(1, w.night + w.sunset * 0.4);
         for (const f of flies) {
