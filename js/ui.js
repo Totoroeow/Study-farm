@@ -11,6 +11,8 @@ import { suggestSchedule, minutesPerDay, minutesPerSubject, totalMinutes } from 
 import { spriteCanvas } from './art.js';
 import { createWorld, plantTexture } from './world.js';
 import { NPCS } from './village.js';
+import { THEMES, THEME_ID, MOODS } from './themes.js';
+import { fxReduced, setFxReduced, systemReducesMotion } from './effects.js';
 
 const seedIcon = kind => plantTexture(kind, 3, false);   // the "ready" picture of a plant
 
@@ -165,6 +167,30 @@ export async function startUI(backend) {
     });
   }
   $('#btn-help').addEventListener('click', () => openModal(guideView));
+
+  // ----- mood (color preset) and the "Reduce effects" switch — look only, saved on this device -----
+  function moodView() {
+    $('#modal-title').textContent = t('moodTitle');
+    const body = $('#modal-body');
+    const swatch = id => ['G', 'h', 'B', 's', 'o', 'y'].map(k => `<i style="background:${THEMES[id].pal[k]}"></i>`).join('');
+    body.innerHTML = `
+      <div class="mood-list">${MOODS.map(id => `
+        <button type="button" class="mood-opt" aria-pressed="${id === THEME_ID}" data-mood="${id}">
+          <span class="mood-sw" aria-hidden="true">${swatch(id)}</span>
+          <span class="mood-text"><b>${t('mood_' + id)}</b><span class="caption muted">${t('moodDesc_' + id)}</span></span>
+        </button>`).join('')}</div>
+      <p class="caption muted">${t('moodReload')}</p>
+      <label class="check"><input type="checkbox" id="fx-reduce" ${fxReduced() ? 'checked' : ''}><span>${t('fxReduce')}</span></label>
+      <p class="caption muted">${t(systemReducesMotion() ? 'fxMotionOS' : 'fxReduceHint')}</p>`;
+    body.querySelectorAll('[data-mood]').forEach(b => b.addEventListener('click', () => {
+      if (b.dataset.mood === THEME_ID) return;
+      localStorage.setItem('studyfarm.theme', b.dataset.mood);
+      const u = new URL(location.href); u.searchParams.delete('theme');      // so an old ?theme= link doesn't win
+      location.replace(u.href);
+    }));
+    $('#fx-reduce').addEventListener('change', e => { setFxReduced(e.target.checked); world.setEffectsReduced(e.target.checked); });
+  }
+  $('#btn-mood').addEventListener('click', () => openModal(moodView));
   $('#btn-logout').addEventListener('click', () => act(async () => { await backend.signOut(); location.reload(); }));
 
   // ---------- HUD ----------

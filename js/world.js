@@ -9,6 +9,8 @@ import {
 } from './art.js';
 import { RULES, stageOf, isWilted, wateredRecently, isReady, phaseOf } from './rules.js';
 import { NPCS } from './village.js';
+import { TIME_GRADES, gradeAt, phaseWeights } from './themes.js';
+import { createEffects } from './effects.js';
 
 const PLOT_TILE = { x: 7, y: 6, cols: 6 };            // the tilled soil starts at tile (7, 6)
 export const slotPos = slot => ({ x: (PLOT_TILE.x + slot % PLOT_TILE.cols) * 16, y: (PLOT_TILE.y + Math.floor(slot / PLOT_TILE.cols)) * 16 });
@@ -27,14 +29,23 @@ const BRIDGE_Y = 90, BRIDGE_L = 248, BRIDGE_R = 344;
 const WALK = ['-w1', '-w2', '-w3', '-w2'], FRAME_MS = 130;
 const walkFrame = (base, ms) => base + WALK[Math.floor(ms / FRAME_MS) % WALK.length];
 
-// Time-of-day tint: multiply the world by a palette color (same as the Figma designs).
-const TINTS = { morning: ['y', 0.22], afternoon: null, sunset: ['o', 0.55], night: ['N', 0.8] };
-function tintColor(phase) {
-  const tint = TINTS[phase]; if (!tint) return null;
-  const [key, amount] = tint, hex = PALETTE[key];
-  const mix = i => Math.round(255 - (255 - parseInt(hex.slice(i, i + 2), 16)) * amount);
-  return (mix(1) << 16) | (mix(3) << 8) | mix(5);
-}
+// Time-of-day light (colors in themes.js). Each color channel becomes
+//   out = in × light × (1 − a·shadow) + a·shadow
+// i.e. the light color multiplies the world, and dark areas are lifted toward the shadow color.
+// On WebGL this is one cheap color-matrix pass over the camera; on old canvas-only devices
+// we fall back to tinting each sprite with the light color.
+// Saturation (sat) is applied first: each channel is pulled toward or away from the pixel's brightness.
+const LUMA = [0.2126, 0.7152, 0.0722];
+const gradeMatrix = ({ mul, lift, a, sat = 1 }) => {
+  const m = [];
+  for (let i = 0; i < 3; i++) {
+    const scale = mul[i] * (1 - a * lift[i]);
+    const row = LUMA.map((l, j) => scale * ((1 - sat) * l + (i === j ? sat : 0)));
+    m.push(...row, 0, a * lift[i] * 255);
+  }
+  return [...m, 0, 0, 0, 1, 0];
+};
+const toInt = c => (Math.round(c[0] * 255) << 16) | (Math.round(c[1] * 255) << 8) | Math.round(c[2] * 255);
 
 const zoomFor = () => Math.max(2, Math.floor(Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)));
 
@@ -83,6 +94,16 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       this.player = this.add.image(100, 92, 'char-boy').setOrigin(0.5, 1);
       this.charKey = 'char-boy'; this.walkMs = 0;
       this.lights = this.add.image(0, 0, 'night-lights').setOrigin(0).setDepth(79).setVisible(false);
+      // Lit windows and lamps get their own camera on top, so the time-of-day grade never dims them.
+      const cam = this.cameras.main;
+      this.grade = this.renderer.type === Phaser.WEBGL && cam.postFX ? cam.postFX.addColorMatrix() : null;
+      if (this.grade) {
+        this.lightCam = this.cameras.add(0, 0, cam.width, cam.height);
+        this.lightCam.ignore(this.children.list.filter(o => o !== this.lights));
+        cam.ignore(this.lights);
+      }
+      // Glows, fireflies, mist and sparkles (effects.js). Art only: it never changes the game.
+      this.fx = createEffects(this, { cam, lightCam: this.lightCam });
 
       this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT', false);
       this.target = null; this.path = []; this.atDoor = null;
@@ -90,9 +111,12 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
         if (over.length) return;                      // tapped a plot, building or person
         this.routeTo(pointer.worldX, pointer.worldY + 4);
       });
-      this.scale.on('resize', size => this.cameras.main.setSize(size.width, size.height));
+      this.scale.on('resize', size => {
+        this.cameras.main.setSize(size.width, size.height);
+        if (this.lightCam) this.lightCam.setSize(size.width, size.height);
+      });
 
-      this.applyTime();
+      this.applyTime();      // every 30 s, so the 30-minute blend between times of day moves smoothly
       this.time.addEvent({ delay: 30000, loop: true, callback: () => this.applyTime() });
       if (pending) this.renderState(pending);
       if (pendingGo) { this.goTo(pendingGo); pendingGo = null; }
@@ -117,15 +141,20 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
 
     applyTime() {
       const forced = new URLSearchParams(location.search).get('time');   // e.g. ?time=afternoon for testing
-      const phase = Object.hasOwn(TINTS, forced) ? forced : phaseOf();
-      const color = tintColor(phase);
-      const all = [this.ground, this.player, ...this.plots.flatMap(p => [p.plant, p.drop]), ...this.npcs.map(n => n.img)];
-      for (const img of all) color === null ? img.clearTint() : img.setTint(color);
-      // The sea outside the world picture gets the same tint.
-      const water = parseInt(PALETTE.B.slice(1), 16), c = color === null ? 0xffffff : color;
-      const ch = sh => Math.round(((water >> sh) & 255) * ((c >> sh) & 255) / 255) << sh;
-      this.cameras.main.setBackgroundColor(ch(16) | ch(8) | ch(0));
-      this.lights.setVisible(phase === 'night');
+      const phase = Object.hasOwn(TIME_GRADES, forced) ? forced : phaseOf();
+      const g = gradeAt(new Date(), Object.hasOwn(TIME_GRADES, forced) ? forced : null);
+      const cam = this.cameras.main, water = Phaser.Display.Color.HexStringToColor(PALETTE.B);
+      if (this.grade) {
+        this.grade.set(gradeMatrix(g));
+        cam.setBackgroundColor(PALETTE.B);                 // the sea outside the world gets graded too
+      } else {
+        const tint = toInt(g.mul);
+        const all = [this.ground, this.player, ...this.plots.flatMap(p => [p.plant, p.drop]), ...this.npcs.map(n => n.img)];
+        for (const img of all) tint === 0xffffff ? img.clearTint() : img.setTint(tint);
+        cam.setBackgroundColor(toInt([water.redGL * g.mul[0], water.greenGL * g.mul[1], water.blueGL * g.mul[2]]));
+      }
+      this.lights.setAlpha(g.glow).setVisible(g.glow > 0.02);
+      this.fx.setLight(g, phaseWeights(new Date(), Object.hasOwn(TIME_GRADES, forced) ? forced : null));
       onPhase && onPhase(phase);
     }
 
@@ -144,6 +173,9 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
         }
         p.stage = stage;
       });
+      // Ready crops get a soft glow and a sparkle.
+      this.fx.setReady(state.plots.filter(pl => pl.slot < this.plots.length && isReady(pl) && !isWilted(pl, state.lastStudyAt))
+        .map(pl => ({ slot: pl.slot, ...slotPos(pl.slot) })));
     }
 
     blocked(x, y) {
@@ -153,7 +185,8 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       return OBSTACLES.some(([x0, y0, x1, y1]) => x + 3 >= x0 && x - 3 <= x1 && y >= y0 && y <= y1);
     }
 
-    update(_, dtMs) {
+    update(time, dtMs) {
+      this.fx.update(time, dtMs);
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
       const modalOpen = !document.getElementById('modal').hidden;
       const k = this.keys, speed = 55 * dtMs / 1000;
@@ -207,6 +240,7 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       const sx = vw >= WORLD_W ? (WORLD_W - vw) / 2 : Phaser.Math.Clamp(this.player.x - Math.floor(vw / 2), 0, WORLD_W - vw);
       const sy = vh >= WORLD_H ? (WORLD_H - vh) / 2 : Phaser.Math.Clamp(this.player.y - 12 - Math.floor(vh / 2), 0, WORLD_H - vh);
       cam.setScroll(Math.round(sx), Math.round(sy));
+      if (this.lightCam) this.lightCam.setScroll(cam.scrollX, cam.scrollY);
     }
   }
 
@@ -225,6 +259,7 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
   return {
     render(state) { pending = state; if (scene) scene.renderState(state); },
     goTo(place) { if (scene) scene.goTo(place); else pendingGo = place; },
+    setEffectsReduced(on) { if (scene) scene.fx.setReduced(on); },          // the "Reduce effects" switch
     walkTo(x, y) { if (scene) scene.routeTo(x, y); },                       // testing only (?dev)
     player() { return scene ? { x: Math.round(scene.player.x), y: Math.round(scene.player.y), frame: scene.player.texture.key } : null; },
   };

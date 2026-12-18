@@ -7,6 +7,10 @@ import { THEME } from './themes.js';
 export const PALETTE = THEME.pal;   // the colors come from the chosen theme (themes.js)
 const RGB = Object.fromEntries(Object.entries(PALETTE).map(([k, h]) =>
   [k, [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]]));
+// z = the little grains in sand and paths: only part of the way from sand (s) toward dark sand (S),
+// so the dots stay soft. Raise GRAIN_DARKNESS (0–1) for darker dots, lower it for lighter ones.
+const GRAIN_DARKNESS = 0.35;
+RGB.z = RGB.s.map((v, i) => Math.round(v + (RGB.S[i] - v) * GRAIN_DARKNESS));
 
 const E = '................';
 const SOIL = ['......UUUU......', '.....UuuuuU.....'];
@@ -184,6 +188,22 @@ SPRITES.talk = ['.kkkkkk.', 'kwwwwwwk', 'kwdwdwdk', 'kwwwwwwk', '.kkwkkk.', '..k
 SPRITES.school = [E, '..k.k.k..k.k.k..', '..kkkkkkkkkkkk..', '..koooooooooook.', '..kwwwwwwwwwwk..', '..kwbbwwwwbbwk..',
   '..kwbbwkkwbbwk..', '..kwwwkuukwwwk..', '..kwwwkuukwwwk..', '..kkkkkkkkkkkk..', E, E, E, E, E, E];
 
+// Outlines ("k") are not one flat black: each outline pixel becomes a deep, slightly cooler
+// version of the color it wraps (dark moss around leaves, dark wood around a trunk …).
+// Old palettes keep their plain outlines.
+const TINTED_OUTLINES = !!THEME.grades;
+const OUTLINE = {};
+const outlineOf = ch => OUTLINE[ch] || (OUTLINE[ch] = RGB[ch].map((v, i) => Math.round(v + (RGB.k[i] - v) * 0.86)));
+function outlineColor(rows, x, y) {
+  const count = {};
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const c = (rows[y + dy] || '')[x + dx];
+    if (c && c !== '.' && c !== 'k') count[c] = (count[c] || 0) + (dx && dy ? 1 : 2);   // sides count double
+  }
+  let best = null; for (const c in count) if (!best || count[c] > count[best]) best = c;
+  return best ? outlineOf(best) : RGB.k;
+}
+
 function gridToCanvas(rows) {
   const w = Math.max(...rows.map(r => r.length)), h = rows.length;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -191,7 +211,7 @@ function gridToCanvas(rows) {
   rows.forEach((row, y) => {
     for (let x = 0; x < w; x++) {
       const ch = row[x] || '.'; if (ch === '.') continue;
-      const [r, g, b] = RGB[ch]; const i = (y * w + x) * 4;
+      const [r, g, b] = ch === 'k' && TINTED_OUTLINES ? outlineColor(rows, x, y) : RGB[ch]; const i = (y * w + x) * 4;
       img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
     }
   });
@@ -271,13 +291,13 @@ export function renderWorld() {
       if (land(T(tx, ty + 1)) && ly === 15) ch = 'b';
       const up = T(tx, ty - 1); if ((land(up) || up === '=') && ly < 3) ch = ly < 2 ? 'n' : 'B';
     } else if (c === 's') {
-      ch = (r % 23 === 0) ? 'S' : 's';
+      ch = (r % 71 === 0) ? 'z' : 's';   // a few dark grains (higher number = fewer dots)
       if ((T(tx - 1, ty) === '~' && lx === 0) || (T(tx + 1, ty) === '~' && lx === 15) || (T(tx, ty + 1) === '~' && ly === 15) || (T(tx, ty - 1) === '~' && ly === 0)) ch = 'S';
       if ((T(tx, ty + 1) === '.' && ly === 15) || (T(tx, ty - 1) === '.' && ly === 0) || (T(tx + 1, ty) === '.' && lx === 15) || (T(tx - 1, ty) === '.' && lx === 0)) ch = ((x + y) % 2) ? 'g' : 's';
     } else if (c === '.') {
       ch = (r % 31 === 0) ? 'g' : 'G';
     } else if (c === 'p') {
-      ch = (r % 13 === 0) ? 'S' : 's';
+      ch = (r % 41 === 0) ? 'z' : 's';   // dark grains on the path (higher number = fewer dots)
       if ((T(tx, ty - 1) !== 'p' && ly === 0) || (T(tx, ty + 1) !== 'p' && ly === 15)) ch = ((x + y) % 2) ? 'g' : 'S';
     } else if (c === 'd') {
       ch = (ly % 4 === 3) ? 'U' : (ly % 4 === 0 ? 'm' : 'u');
@@ -485,6 +505,17 @@ export function renderWorld() {
   const rows = []; for (let y = 0; y < H; y++) { let s = ''; for (let x = 0; x < W; x++) s += buf[y * W + x] || '.'; rows.push(s); }
   return gridToCanvas(rows);
 }
+
+// Any letter grid → a canvas (used by effects.js for its tiny sprites).
+export const pixelCanvas = rows => gridToCanvas(rows);
+
+// Where warm light glows at dusk and night: [x, y, radius] — window and lamp centers, plus light pools on the ground.
+export const LIGHT_SPOTS = [
+  [HOUSE.x + 16, HOUSE.y + 39, 14], [HOUSE.x + 48, HOUSE.y + 39, 14], [HOUSE.x + 25, HOUSE.y + 41, 8],
+  [SHOP.x + 19, SHOP.y + 39, 20], [SHOP.x + 62, SHOP.y + 37, 12],
+  ...[10, 30, 78, 98].map(wx => [SCHOOL.x + wx + 6, SCHOOL.y + 32, 14]),
+  ...LAMPS.flatMap(([x, y]) => [[x + 1, y + 3, 16], [x + 1, y + 24, 12]]),
+];
 
 // Lit windows and lamps, drawn on top of the night tint (one picture the size of the world).
 export function renderNightLights() {

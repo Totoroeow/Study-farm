@@ -114,6 +114,15 @@ const STR = {
     guideWilt: 'If you stop studying for 2 days your plants wilt, but they never die. Study again to bring them back.',
     guideMove: 'Move: tap or click where to go, or use the arrow keys / WASD. Tap people to talk.',
     guideGo: "Let's go!",
+    // Mood and effects
+    moodBtn: 'Mood', moodTitle: 'Mood and effects',
+    mood_forest: 'Enchanted Forest', moodDesc_forest: 'Mossy greens, teal water and plum shadows.',
+    mood_cottage: 'Candlelit Cottage', moodDesc_cottage: 'Honey light, olive greens and candle-bright windows.',
+    mood_moonlit: 'Moonlit Meadow', moodDesc_moonlit: 'Silvery sage, blue water and lavender evenings.',
+    moodReload: 'Changing the mood reloads the game. Your farm and your timer are saved.',
+    fxReduce: 'Reduce effects',
+    fxReduceHint: 'Turns off fireflies, mist and drifting sparkles. Good for older phones.',
+    fxMotionOS: 'Your device asks for less motion, so moving effects are already off.',
   },
   ar: {
     appName: 'مزرعة المذاكرة', appNameAlt: 'Study Farm', tagline: 'ذاكر بجد، وشاهد جزيرتك تكبر.',
@@ -225,6 +234,14 @@ const STR = {
     guideWilt: 'إذا توقفت عن المذاكرة يومين تذبل نباتاتك، لكنها لا تموت أبدًا. ذاكر من جديد لتعود.',
     guideMove: 'الحركة: اضغط حيث تريد الذهاب، أو استخدم الأسهم / WASD. اضغط على الأشخاص للتحدث.',
     guideGo: 'هيا نبدأ!',
+    moodBtn: 'الأجواء', moodTitle: 'الأجواء والمؤثرات',
+    mood_forest: 'الغابة المسحورة', moodDesc_forest: 'خضرة الطحالب، ماء فيروزي وظلال بنفسجية.',
+    mood_cottage: 'كوخ الشموع', moodDesc_cottage: 'ضوء عسلي، خضرة زيتونية ونوافذ مضاءة بالشموع.',
+    mood_moonlit: 'مرج القمر', moodDesc_moonlit: 'أخضر فضي، ماء أزرق وأمسيات بلون الخزامى.',
+    moodReload: 'تغيير الأجواء يعيد تحميل اللعبة. مزرعتك ومؤقّتك محفوظان.',
+    fxReduce: 'تقليل المؤثرات',
+    fxReduceHint: 'يوقف اليراعات والضباب واللمعان المتحرك. مناسب للجوالات القديمة.',
+    fxMotionOS: 'جهازك يطلب حركة أقل، لذلك المؤثرات المتحركة متوقفة.',
   },
 };
 
