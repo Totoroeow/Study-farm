@@ -7,9 +7,10 @@
        url(https://fonts.bunny.net/tiny5/files/tiny5-latin-400-normal.woff) format("woff");
   unicode-range: U+0030-0039;
 }
-:root {  /* fallback values; js/themes.js overrides them with the chosen theme */
-  --ink: #1f2a33; --ink-2: #3b4a56; --cream: #ffffff; --cream-2: #eef7fc; --sand: #cfeeff; --sand-2: #93def7;
-  --terra: #f0703c; --terra-2: #c23b1c; --sage: #5cbf48; --sage-2: #3d9a3a; --blue: #3fb0e3; --gold: #ffd23f;
+:root {  /* fallback values (Enchanted Forest); js/themes.js overrides them with the chosen theme */
+  --ink: #221c2e; --ink-2: #4b4060; --cream: #f8f2e2; --cream-2: #efe7d0; --sand: #d6dfb8; --sand-2: #b9c793;
+  --terra: #9a4426; --terra-2: #982d22; --sage: #9dbb86; --sage-2: #3b6646; --blue: #4e8b93; --gold: #e9b949;
+  --secondary: #365d73; --on-color: #f8f2e2; --scrim: rgba(34, 28, 46, .35); --scrim-strong: rgba(34, 28, 46, .45);
   /* Pixelify Sans has no Arabic letters, so Arabic text uses Changa: a bold, blocky Kufi-style font.
      Digits 0-9 come from "Pixel Digits" (below): Pixelify's 5 looks like an S and its 0 has a dot. */
   --font-pixel: "Pixel Digits", "Pixelify Sans", "Changa", system-ui, sans-serif;
@@ -36,11 +37,11 @@ button { font: inherit; color: inherit; }
 
 .btn { display: block; width: 100%; padding: 12px 20px; font: 600 18px/22px var(--font-pixel); color: var(--cream);
   background: var(--sage-2); border: 3px solid var(--ink); box-shadow: var(--shadow); border-radius: 0; cursor: pointer; }
-.btn.secondary { background: var(--blue); }
+.btn.secondary { background: var(--secondary); }
 .btn.quiet { background: var(--cream); color: var(--ink); }
 .btn:active:not(:disabled) { transform: translateY(4px); box-shadow: none; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
-.btn.danger { background: var(--terra-2); color: #fff; }
+.btn.danger { background: var(--terra-2); color: var(--on-color); }
 .btn.quiet.danger { background: var(--cream); color: var(--terra-2); }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 
@@ -50,7 +51,7 @@ input[type=email], input[type=password], input[type=text] { width: 100%; padding
 input:focus { border-color: var(--sage-2); outline: none; }
 
 /* Login */
-.screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgba(47, 43, 42, .35); z-index: 10; }
+.screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; overflow: auto; background: var(--scrim); z-index: 10; }
 .login-panel { width: min(440px, 100%); padding: 28px; display: grid; gap: 14px; }
 .login-panel form { display: grid; gap: 14px; }
 .login-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
@@ -97,7 +98,7 @@ html[lang=ar] .brand-sub { font: 600 22px/28px var(--font-pixel); }
 .modal:not([hidden]) ~ .toast { top: 12px; bottom: auto !important; }  /* don't cover the open panel's buttons */
 
 /* Modal panels */
-.modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(47, 43, 42, .45); }
+.modal { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: var(--scrim-strong); }
 .modal .panel { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
 .panel-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--sand); border-bottom: 3px solid var(--ink); }
 .panel-header h2 { flex: 1; margin: 0; font: 600 24px/28px var(--font-pixel); }
@@ -150,7 +151,7 @@ input[type=date], input[type=number] { width: 100%; padding: 8px 10px; font: 400
   font: 600 13px/16px var(--font-body); }
 .streak-strip b { display: flex; align-items: center; gap: 2px; font: 700 16px/20px var(--font-pixel); }
 .streak-strip canvas { width: 20px; height: 20px; }
-.streak-strip li.done { background: var(--sage); color: var(--cream); }
+.streak-strip li.done { background: var(--sage); color: var(--ink); }
 .streak-strip li.now { background: var(--gold); box-shadow: inset 0 0 0 3px var(--cream); }
 
 /* Planner: subjects */
@@ -308,3 +309,19 @@ html.doc body { background: var(--sand); }
 .doc-card[lang=ar] h1, .doc-card[lang=ar] h2 { font-family: var(--font-arabic); }
 @media (max-width: 600px) { .doc-card { padding: 18px; } .doc-card h1 { font-size: 30px; } }
 .about { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: 14px; line-height: 20px; color: var(--ink-2); }
+
+/* ---------- Mood and effects (stage 2 art pass) ---------- */
+/* Soft vignette over the world; effects.js sets --vig (stronger at night) and --vig-rgb (the palette's ink). */
+#game::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 58%, rgba(var(--vig-rgb, 31, 42, 51), var(--vig, 0)) 100%); }
+.mood-list { display: grid; gap: 10px; }
+.mood-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; text-align: start; cursor: pointer;
+  background: var(--cream); border: 3px solid var(--ink); box-shadow: var(--shadow); }
+.mood-opt[aria-pressed=true] { background: var(--sand); outline: 3px solid var(--sage-2); outline-offset: -7px; }
+.mood-opt:active { transform: translateY(4px); box-shadow: none; }
+.mood-sw { display: grid; grid-template-columns: repeat(3, 14px); flex: none; border: 2px solid var(--ink); }
+.mood-sw i { width: 14px; height: 14px; }
+.mood-text { display: grid; gap: 2px; }
+.mood-text b { font: 600 18px/22px var(--font-pixel); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font: 600 16px/20px var(--font-pixel); cursor: pointer; }
+.check input { width: 24px; height: 24px; margin: 0; accent-color: var(--sage-2); }
