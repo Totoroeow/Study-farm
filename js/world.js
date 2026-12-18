@@ -77,6 +77,9 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
         return { img, bubble, sprite: n.sprite, lastX: n.x, walkMs: 0 };
       });
 
+      // You walk at fractions of a pixel (this.pos), but the picture is always drawn on a whole
+      // pixel, so you and the camera move together and the screen never twitches.
+      this.pos = { x: 100, y: 92 };
       this.player = this.add.image(100, 92, 'char-boy').setOrigin(0.5, 1);
       this.charKey = 'char-boy'; this.walkMs = 0;
       this.lights = this.add.image(0, 0, 'night-lights').setOrigin(0).setDepth(79).setVisible(false);
@@ -98,7 +101,7 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
     // Walk to a point. If it is on the other island, go over the bridge first.
     routeTo(tx, ty) {
       const side = x => (x < 262 ? 0 : x > 330 ? 2 : 1);        // 0 home, 1 bridge, 2 village
-      const from = side(this.player.x), to = side(tx), L = { x: BRIDGE_L, y: BRIDGE_Y }, R = { x: BRIDGE_R, y: BRIDGE_Y };
+      const from = side(this.pos.x), to = side(tx), L = { x: BRIDGE_L, y: BRIDGE_Y }, R = { x: BRIDGE_R, y: BRIDGE_Y };
       const path = [];
       if (to > from) { if (from === 0) path.push(L); if (to === 2) path.push(R); }
       else if (to < from) { if (from === 2) path.push(R); if (to === 0) path.push(L); }
@@ -163,18 +166,20 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       else {
         if (!this.target && this.path.length) this.target = this.path.shift();
         if (this.target) {
-          const tx = this.target.x - this.player.x, ty = this.target.y - this.player.y, dist = Math.hypot(tx, ty);
+          const tx = this.target.x - this.pos.x, ty = this.target.y - this.pos.y, dist = Math.hypot(tx, ty);
           if (dist < 1.5) this.target = null; else { dx = tx / dist; dy = ty / dist; }
         }
       }
       let moved = false;
+      const pos = this.pos;
       if (dx || dy) {
-        const len = Math.hypot(dx, dy) || 1, nx = this.player.x + dx / len * speed, ny = this.player.y + dy / len * speed;
-        if (dx && !this.blocked(nx, this.player.y)) { this.player.x = nx; moved = true; }
-        if (dy && !this.blocked(this.player.x, ny)) { this.player.y = ny; moved = true; }
+        const len = Math.hypot(dx, dy) || 1, nx = pos.x + dx / len * speed, ny = pos.y + dy / len * speed;
+        if (dx && !this.blocked(nx, pos.y)) { pos.x = nx; moved = true; }
+        if (dy && !this.blocked(pos.x, ny)) { pos.y = ny; moved = true; }
         if (!moved) { this.target = null; this.path = []; }
         if (dx < -0.2) this.player.setFlipX(true); else if (dx > 0.2) this.player.setFlipX(false);
       }
+      this.player.setPosition(Math.round(pos.x), Math.round(pos.y));
       // Walking animation while moving; standing picture when still.
       if (moved) { this.walkMs += dtMs; this.player.setTexture(walkFrame(this.charKey, this.walkMs)); }
       else if (this.walkMs) { this.walkMs = 0; this.player.setTexture(this.charKey); }
@@ -197,9 +202,10 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       }
 
       // Camera: show the whole world if it fits, otherwise follow the player.
+      // Whole numbers only (Math.floor for odd screen sizes), so it moves in step with the player.
       const cam = this.cameras.main, vw = cam.width, vh = cam.height;
-      const sx = vw >= WORLD_W ? (WORLD_W - vw) / 2 : Phaser.Math.Clamp(this.player.x - vw / 2, 0, WORLD_W - vw);
-      const sy = vh >= WORLD_H ? (WORLD_H - vh) / 2 : Phaser.Math.Clamp(this.player.y - 12 - vh / 2, 0, WORLD_H - vh);
+      const sx = vw >= WORLD_W ? (WORLD_W - vw) / 2 : Phaser.Math.Clamp(this.player.x - Math.floor(vw / 2), 0, WORLD_W - vw);
+      const sy = vh >= WORLD_H ? (WORLD_H - vh) / 2 : Phaser.Math.Clamp(this.player.y - 12 - Math.floor(vh / 2), 0, WORLD_H - vh);
       cam.setScroll(Math.round(sx), Math.round(sy));
     }
   }
