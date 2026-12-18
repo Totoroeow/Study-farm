@@ -14,7 +14,7 @@ Graduation project.
 2. ☐ Supabase: run `supabase/schema.sql` and fill in `js/config.js` (section 3).
 3. ☐ Upload the folder to GitHub and import it in Vercel (section 4).
 4. ☐ Set Supabase **Site URL** to your Vercel address.
-5. ☐ If your address is not `study-farm.vercel.app`, replace it in `index.html`, `privacy.html`, `robots.txt`, `sitemap.xml`.
+5. ☑ The site is live at **https://study-farm-six.vercel.app/** and that address is set in `index.html`, `privacy.html`, `robots.txt`, `sitemap.xml`.
 6. ☐ Test online: create an account, study 1 minute (`?dev`), buy and plant a seed, log out and in again, then **Delete my data** on a test account.
 7. ☐ Optional: add the site to **Google Search Console** and submit `sitemap.xml`.
 
@@ -131,22 +131,25 @@ Start on a clean test save: **http://localhost:5173/?dev&save=fixes**
 
 Stored things stay in the house after you log out and back in.
 
-**After you deploy:** your real address may not be `study-farm.vercel.app`. If it is different, search and replace that text in `index.html`, `privacy.html`, `robots.txt` and `sitemap.xml`. Then add the site to **Google Search Console** (free) and submit `sitemap.xml`, so Google finds it faster.
+**After you deploy:** the live address is `study-farm-six.vercel.app` (already set in `index.html`, `privacy.html`, `robots.txt` and `sitemap.xml`; change it there if it ever moves). Then add the site to **Google Search Console** (free) and submit `sitemap.xml`, so Google finds it faster.
 
 ## 3. Turn on real accounts (Supabase, free)
 
 1. Create a free account at **supabase.com** → **New project**.
 2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. It is safe to run again after an update: it adds the newer tables and functions without deleting anything.
 3. Go to **Project Settings → API**. Copy the **Project URL** and the **anon public** key into `js/config.js`.
-4. Optional while testing: **Authentication → Sign In / Providers → Email**, turn off "Confirm email" so you can log in right after signing up.
-5. Reload the game. You now see **Email / Password**, **Log in** and **Create an account**.
+4. **Required:** **Authentication → Sign In / Providers → Email**: keep Email turned on, but turn **Confirm email** off.
+   Players log in with a **username**, never an email. Supabase needs an email-shaped login, so the game
+   turns `sara_12` into the made-up address `sara_12@players.study-farm.invalid`. `.invalid` can never receive mail,
+   so there is nothing to confirm. The catch: a forgotten password cannot be reset.
+5. Reload the game. You now see **Username / Password**, **Log in** and **Create an account**.
 
 ## 4. Put it online (Vercel, free)
 
 1. Create a free **GitHub** account → **New repository** → "uploading an existing file" → drag in all the files in this folder.
 2. Create a free **Vercel** account and sign in with GitHub → **Add New → Project** → pick the repository → **Deploy**.
    There is no build step: it is a plain website.
-3. You get a link like `https://study-farm.vercel.app`. In Supabase → **Authentication → URL Configuration**, set the **Site URL** to that link.
+3. Your link is `https://study-farm-six.vercel.app`. In Supabase → **Authentication → URL Configuration**, set the **Site URL** to that link.
 
 ---
 

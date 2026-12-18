@@ -7,13 +7,13 @@
   <meta name="description" content="A cozy pixel-art farming game where real study time grows your island. Focus timer, study planner, revision reminders and progress tracking. In Arabic and English.">
   <meta name="theme-color" content="#3fb0e3">
   <!-- Search engines and link previews (WhatsApp, X, Discord…). Change the address after you deploy: see README. -->
-  <link rel="canonical" href="https://study-farm.vercel.app/">
+  <link rel="canonical" href="https://study-farm-six.vercel.app/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Study Farm · مزرعة المذاكرة">
   <meta property="og:title" content="Study Farm · grow your island by studying">
   <meta property="og:description" content="A cozy pixel-art farming game where real study time grows your island. In Arabic and English.">
-  <meta property="og:url" content="https://study-farm.vercel.app/">
-  <meta property="og:image" content="https://study-farm.vercel.app/og-image.png">
+  <meta property="og:url" content="https://study-farm-six.vercel.app/">
+  <meta property="og:image" content="https://study-farm-six.vercel.app/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="A pixel-art island with a small house, a farm, a bridge and a village with a school.">
@@ -26,7 +26,7 @@
     "@type": "WebApplication",
     "name": "Study Farm",
     "alternateName": "مزرعة المذاكرة",
-    "url": "https://study-farm.vercel.app/",
+    "url": "https://study-farm-six.vercel.app/",
     "description": "A cozy pixel-art farming game where real study time grows your island. Focus timer, study planner, revision reminders and progress tracking.",
     "applicationCategory": "EducationalApplication",
     "operatingSystem": "Any (web browser)",
@@ -72,10 +72,12 @@
 
       <form id="auth-form" novalidate>
         <div id="account-fields" class="stack">
-          <label class="field"><span data-i18n="email"></span>
-            <input id="email" type="email" autocomplete="email" maxlength="120" required></label>
+          <label class="field"><span data-i18n="username"></span>
+            <input id="username" type="text" autocomplete="username" maxlength="20" dir="ltr"
+              autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
           <label class="field"><span data-i18n="password"></span>
             <input id="password" type="password" autocomplete="current-password" minlength="6" maxlength="72" required></label>
+          <p class="caption muted" id="no-reset" data-i18n="noReset" hidden></p>
         </div>
         <fieldset id="char-pick" class="char-pick">
           <legend data-i18n="chooseStudent"></legend>
@@ -88,7 +90,7 @@
         <button class="btn primary" id="btn-main" type="submit"></button>
         <button class="btn quiet" id="btn-switch" type="button"></button>
       </form>
-      <p class="caption muted" data-i18n="privacy">We only keep your email and your game progress. No real names, no ads, no tracking.</p>
+      <p class="caption muted" data-i18n="privacy">We only keep a username and your game progress. No real names, no ads, no tracking.</p>
       <p class="caption demo-note" id="demo-note" data-i18n="demoNote" hidden></p>
       <p class="caption login-links"><a href="privacy.html" data-i18n="privacyLink">Privacy</a></p>
     </div>
