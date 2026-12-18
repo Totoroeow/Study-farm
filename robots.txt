@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://study-farm.vercel.app/sitemap.xml
+Sitemap: https://study-farm-six.vercel.app/sitemap.xml
