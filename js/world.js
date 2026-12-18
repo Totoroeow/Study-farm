@@ -197,7 +197,9 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       this.fx.update(time, dtMs);
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
       const modalOpen = !document.getElementById('modal').hidden;
-      const k = this.keys, speed = 55 * dtMs / 1000;
+      // 60 pixels a second = exactly one pixel per frame on a normal 60 Hz screen, so walking
+      // steps evenly instead of skipping a pixel every few frames.
+      const k = this.keys, speed = 60 * Math.min(dtMs, 50) / 1000;
       let dx = 0, dy = 0;
       if (!typing && !modalOpen) {
         dx = (k.D.isDown || k.RIGHT.isDown) - (k.A.isDown || k.LEFT.isDown);
@@ -243,10 +245,21 @@ export function createWorld(parent, { onPlot, onPhase, onDoor, onNpc }) {
       }
 
       // Camera: show the whole world if it fits, otherwise follow the player.
+      // It has a small free zone in the middle: small steps and quick turns move only you, and the
+      // map scrolls only once you walk out of the zone, so the world doesn't jiggle with every turn.
       // Whole numbers only (Math.floor for odd screen sizes), so it moves in step with the player.
       const cam = this.cameras.main, vw = cam.width, vh = cam.height;
-      const sx = vw >= WORLD_W ? (WORLD_W - vw) / 2 : Phaser.Math.Clamp(this.player.x - Math.floor(vw / 2), 0, WORLD_W - vw);
-      const sy = vh >= WORLD_H ? (WORLD_H - vh) / 2 : Phaser.Math.Clamp(this.player.y - 12 - Math.floor(vh / 2), 0, WORLD_H - vh);
+      const FREE_X = 14, FREE_Y = 8;
+      const fx = this.player.x, fy = this.player.y - 12;
+      if (!this.focus) this.focus = { x: fx, y: fy };
+      const f = this.focus;
+      f.x = Phaser.Math.Clamp(f.x, fx - FREE_X, fx + FREE_X);
+      f.y = Phaser.Math.Clamp(f.y, fy - FREE_Y, fy + FREE_Y);
+      const sx = vw >= WORLD_W ? (WORLD_W - vw) / 2 : Phaser.Math.Clamp(f.x - Math.floor(vw / 2), 0, WORLD_W - vw);
+      const sy = vh >= WORLD_H ? (WORLD_H - vh) / 2 : Phaser.Math.Clamp(f.y - Math.floor(vh / 2), 0, WORLD_H - vh);
+      // Keep the free zone from drifting past the edge of the world, so it turns instantly there too.
+      if (vw < WORLD_W) f.x = Phaser.Math.Clamp(f.x, Math.floor(vw / 2), WORLD_W - vw + Math.floor(vw / 2));
+      if (vh < WORLD_H) f.y = Phaser.Math.Clamp(f.y, Math.floor(vh / 2), WORLD_H - vh + Math.floor(vh / 2));
       cam.setScroll(Math.round(sx), Math.round(sy));
       if (this.lightCam) this.lightCam.setScroll(cam.scrollX, cam.scrollY);
     }

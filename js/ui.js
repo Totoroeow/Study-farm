@@ -12,7 +12,7 @@ import { spriteCanvas } from './art.js';
 import { createWorld, plantTexture } from './world.js';
 import { NPCS } from './village.js';
 import { THEMES, THEME_ID, MOODS } from './themes.js';
-import { fxReduced, setFxReduced, systemReducesMotion } from './effects.js';
+import { fxReduced, fxChoiceMade, setFxReduced, systemReducesMotion } from './effects.js';
 
 const seedIcon = kind => plantTexture(kind, 3, false);   // the "ready" picture of a plant
 
@@ -181,7 +181,7 @@ export async function startUI(backend) {
         </button>`).join('')}</div>
       <p class="caption muted">${t('moodReload')}</p>
       <label class="check"><input type="checkbox" id="fx-reduce" ${fxReduced() ? 'checked' : ''}><span>${t('fxReduce')}</span></label>
-      <p class="caption muted">${t(systemReducesMotion() ? 'fxMotionOS' : 'fxReduceHint')}</p>`;
+      <p class="caption muted">${t(systemReducesMotion() && !fxChoiceMade() ? 'fxMotionOS' : 'fxReduceHint')}</p>`;
     body.querySelectorAll('[data-mood]').forEach(b => b.addEventListener('click', () => {
       if (b.dataset.mood === THEME_ID) return;
       localStorage.setItem('studyfarm.theme', b.dataset.mood);

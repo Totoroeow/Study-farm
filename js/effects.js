@@ -5,18 +5,21 @@
 //   • a soft sparkle and glow on crops that are ready to harvest
 //   • a soft vignette around the edges (CSS, stronger at night)
 // Everything is a few dozen tiny pixel images moved in one loop, so it stays cheap on phones.
-// "Reduce effects" (or the device's reduce-motion setting) turns off everything that moves.
+// "Reduce effects" turns off everything that moves. It starts ticked when the device asks for less
+// motion, but the player can untick it.
 
 import { PALETTE, pixelCanvas, LIGHT_SPOTS, WORLD_W, WORLD_H, tileAt } from './art.js';
 
 // ---------- the player's setting ----------
 const FX_KEY = 'studyfarm.fx';
 const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-export const fxReduced = () => localStorage.getItem(FX_KEY) === 'reduced';
 // Testing only: ?dev&fx=motion shows the moving effects even when the device asks for less motion.
 const testMotion = (() => { const q = new URLSearchParams(location.search); return q.has('dev') && q.get('fx') === 'motion'; })();
 export const systemReducesMotion = () => !testMotion && !!(motionQuery && motionQuery.matches);
-export function setFxReduced(on) { if (on) localStorage.setItem(FX_KEY, 'reduced'); else localStorage.removeItem(FX_KEY); }
+// The player's own choice wins ('reduced' or 'full'). With no choice yet, follow the device's setting.
+export const fxChoiceMade = () => ['reduced', 'full'].includes(localStorage.getItem(FX_KEY));
+export const fxReduced = () => fxChoiceMade() ? localStorage.getItem(FX_KEY) === 'reduced' : systemReducesMotion();
+export function setFxReduced(on) { localStorage.setItem(FX_KEY, on ? 'reduced' : 'full'); }
 
 // ---------- tiny textures ----------
 const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -98,8 +101,8 @@ export function createEffects(scene, { cam, lightCam }) {
   root.setProperty('--vig-rgb', rgbOf(PALETTE.k).join(', '));
 
   let light = { glow: 0 }, w = { morning: 0, afternoon: 1, sunset: 0, night: 0 }, reduced = fxReduced(), t = 0;
-  const motion = () => !reduced && !systemReducesMotion();
-  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', () => api.refresh());
+  const motion = () => !reduced;
+  if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', () => { reduced = fxReduced(); api.refresh(); });
 
   const api = {
     // Called whenever the time-of-day light changes (every 30 s).

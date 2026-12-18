@@ -122,7 +122,7 @@ const STR = {
     moodReload: 'Changing the mood reloads the game. Your farm and your timer are saved.',
     fxReduce: 'Reduce effects',
     fxReduceHint: 'Turns off fireflies, mist and drifting sparkles. Good for older phones.',
-    fxMotionOS: 'Your device asks for less motion, so moving effects are already off.',
+    fxMotionOS: 'Your device asks for less motion, so this starts ticked. Untick it to see fireflies and mist.',
   },
   ar: {
     appName: 'مزرعة المذاكرة', appNameAlt: 'Study Farm', tagline: 'ذاكر بجد، وشاهد جزيرتك تكبر.',
@@ -241,7 +241,7 @@ const STR = {
     moodReload: 'تغيير الأجواء يعيد تحميل اللعبة. مزرعتك ومؤقّتك محفوظان.',
     fxReduce: 'تقليل المؤثرات',
     fxReduceHint: 'يوقف اليراعات والضباب واللمعان المتحرك. مناسب للجوالات القديمة.',
-    fxMotionOS: 'جهازك يطلب حركة أقل، لذلك المؤثرات المتحركة متوقفة.',
+    fxMotionOS: 'جهازك يطلب حركة أقل، لذلك يبدأ هذا الخيار مفعّلًا. ألغِ تحديده لترى اليراعات والضباب.',
   },
 };
 
